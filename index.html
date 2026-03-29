@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة مواقع زين وآسيا سيل</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    body{
+      font-family:Tahoma,Arial,sans-serif;
+      background:#f3f4f6;
+      margin:0;
+      padding:12px;
+      color:#111827;
+    }
+    h1,h2,h3{margin:0 0 10px}
+    .card{
+      background:#fff;
+      border-radius:14px;
+      padding:14px;
+      margin:10px 0;
+      box-shadow:0 2px 10px rgba(0,0,0,.06);
+    }
+    .box{
+      border:1px solid #e5e7eb;
+      border-radius:12px;
+      padding:12px;
+      background:#fafafa;
+      margin-bottom:10px;
+    }
+    .row{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:flex-end;
+    }
+    label{
+      display:flex;
+      flex-direction:column;
+      gap:4px;
+      font-size:13px;
+      min-width:180px;
+      flex:1;
+    }
+    input,textarea,select{
+      padding:8px;
+      border:1px solid #cbd5e1;
+      border-radius:8px;
+      background:#fff;
+      font-family:inherit;
+      font-size:14px;
+    }
+    textarea{
+      min-height:230px;
+      resize:vertical;
+      width:100%;
+    }
+    button{
+      padding:10px 16px;
+      background:#2563eb;
+      color:#fff;
+      border:none;
+      border-radius:8px;
+      cursor:pointer;
+      font-family:inherit;
+    }
+    button.secondary{background:#475569}
+    button.green{background:#059669}
+    button.orange{background:#d97706}
+    .small{
+      font-size:12px;
+      color:#64748b;
+      line-height:1.8;
+    }
+    .success{
+      background:#dcfce7;
+      color:#166534;
+      padding:10px;
+      border-radius:10px;
+      margin:8px 0;
+    }
+    .error{
+      background:#fee2e2;
+      color:#991b1b;
+      padding:10px;
+      border-radius:10px;
+      margin:8px 0;
+    }
+    .warn{
+      background:#fef3c7;
+      color:#92400e;
+      padding:10px;
+      border-radius:10px;
+      margin:8px 0;
+    }
+    .info{
+      background:#dbeafe;
+      color:#1d4ed8;
+      padding:10px;
+      border-radius:10px;
+      margin:8px 0;
+    }
+    .scroll{
+      max-height:420px;
+      overflow:auto;
+      border:1px solid #e5e7eb;
+      border-radius:12px;
+    }
+    table{
+      width:100%;
+      border-collapse:collapse;
+    }
+    th,td{
+      border:1px solid #e5e7eb;
+      padding:8px;
+      text-align:center;
+      font-size:13px;
+      vertical-align:top;
+    }
+    th{
+      background:#f8fafc;
+      position:sticky;
+      top:0;
+    }
+    #map{
+      height:420px;
+      border-radius:12px;
+      overflow:hidden;
+      border:1px solid #d1d5db;
+    }
+    .pill{
+      display:inline-block;
+      border-radius:999px;
+      padding:4px 8px;
+      font-size:12px;
+      font-weight:700;
+      margin-inline-start:4px;
+    }
+    .pill.zain{background:#dbeafe;color:#1d4ed8}
+    .pill.asia{background:#fee2e2;color:#b91c1c}
+    .pill.excel{background:#dcfce7;color:#166534}
+    .pill.tower{background:#ede9fe;color:#6d28d9}
+    .file-chip{
+      display:inline-block;
+      background:#f8fafc;
+      border:1px solid #e5e7eb;
+      border-radius:999px;
+      padding:5px 9px;
+      margin:3px;
+      font-size:12px;
+    }
+    .loc-card{
+      border:1px solid #e5e7eb;
+      border-radius:12px;
+      padding:10px;
+      margin:8px 0;
+      background:#fff;
+    }
+    .link-box{
+      background:#f8fafc;
+      border:1px dashed #cbd5e1;
+      border-radius:8px;
+      padding:8px;
+      word-break:break-all;
+      direction:ltr;
+      text-align:left;
+    }
+    .hl{
+      background:#fde68a;
+      color:#7c2d12;
+      padding:1px 4px;
+      border-radius:4px;
+      font-weight:700;
+    }
+    .mono{
+      font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+      direction:ltr;
+      text-align:left;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h1>📍 لوحة مواقع زين وآسيا سيل</h1>
+  <div class="success">نسخة جاهزة: نص + ملفات أبراج + ملف Excel موقع</div>
+  <div class="small">
+    <b>المنطق:</b><br>
+    - نص زين: إذا احتوى Latitude/Longitude يعرض الموقع مباشرة.<br>
+    - نص آسيا سيل: إذا لم يحتوِ إحداثيات، يبحث عنها من ملفات أبراج آسيا أو ملف Excel الموقع.<br>
+    - يمكن أيضًا مطابقة زين عبر Cell ID أو LAC+CellID أو Site Name إذا لزم.
+  </div>
+</div>
+
+<div id="runtimeBox"></div>
+
+<div class="card">
+  <h2>1) لوحة التحميل والإدخال</h2>
+
+  <div class="box">
+    <h3>أ) لصق النص</h3>
+    <label>
+      النص
+      <textarea id="pasteBox" placeholder="الصق هنا نص زين أو آسيا سيل أو عدة سجلات..."></textarea>
+    </label>
+    <div class="small">
+      أمثلة مدعومة:
+      <br>زين:
+      <br><code>MSISDN / location / LAC+CellID / Cell ID / Longitude / Latitude</code>
+      <br>آسيا سيل:
+      <br><code>MSISDN: ... / SiteID: ... / SectorID: ... / Last call time: ...</code>
+    </div>
+  </div>
+
+  <div class="box">
+    <h3>ب) ملفات المطابقة</h3>
+    <div class="row">
+      <label>ملف Excel الموقع
+        <input type="file" id="excelFile" accept=".xlsx,.xls">
+      </label>
+
+      <label>ملفات أبراج زين
+        <input type="file" id="zainTowerFiles" accept=".xlsx,.xls" multiple>
+      </label>
+
+      <label>ملفات أبراج آسيا سيل
+        <input type="file" id="asiaTowerFiles" accept=".xlsx,.xls" multiple>
+      </label>
+    </div>
+
+    <div id="filesBox" class="small" style="margin-top:8px">لا توجد ملفات مرفوعة بعد.</div>
+  </div>
+
+  <div class="row">
+    <button id="runBtn">تشغيل</button>
+    <button id="clearBtn" class="secondary">تصفير</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2) البحث والفلترة</h2>
+  <div class="row">
+    <label>بحث برقم الهاتف
+      <input type="text" id="searchMsisdn" placeholder="مثال: 07841946528">
+    </label>
+
+    <label>نوع المصدر
+      <select id="sourceFilter">
+        <option value="all">الكل</option>
+        <option value="text">النص</option>
+        <option value="excel">Excel</option>
+      </select>
+    </label>
+
+    <label>الشركة
+      <select id="companyFilter">
+        <option value="all">الكل</option>
+        <option value="زين">زين</option>
+        <option value="آسيا سيل">آسيا سيل</option>
+      </select>
+    </label>
+
+    <button id="applyFilterBtn" class="orange">تطبيق الفلتر</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>3) الخريطة</h2>
+  <div id="map"></div>
+</div>
+
+<div class="card">
+  <h2>4) الملخص</h2>
+  <div id="summaryBox" class="small">لا توجد نتائج بعد.</div>
+</div>
+
+<div class="card">
+  <h2>5) البطاقات</h2>
+  <div id="resultsCards"></div>
+</div>
+
+<div class="card">
+  <h2>6) الجدول</h2>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>MSISDN</th>
+          <th>الشركة</th>
+          <th>الموقع</th>
+          <th>Site ID</th>
+          <th>Sector ID</th>
+          <th>Cell ID</th>
+          <th>Latitude</th>
+          <th>Longitude</th>
+          <th>آخر وقت</th>
+          <th>الرابط</th>
+        </tr>
+      </thead>
+      <tbody id="resultsTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let allRows = [];
+let filteredRows = [];
+let towerCatalog = [];
+let excelCatalog = [];
+let towerIndex = {
+  bySiteId: new Map(),
+  byCellId: new Map(),
+  byLacCell: new Map(),
+  byName: new Map()
+};
+let map, markersLayer;
+
+function initMap(){
+  map = L.map('map').setView([33.3152, 44.3661], 6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+  markersLayer = L.layerGroup().addTo(map);
+}
+
+function clearRuntime(){
+  document.getElementById('runtimeBox').innerHTML = '';
+}
+function msg(text, cls='info'){
+  document.getElementById('runtimeBox').innerHTML += `<div class="${cls}">${text}</div>`;
+}
+function escapeHtml(v){
+  return String(v ?? '')
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
+}
+function onlyDigits(v){
+  return String(v ?? '').replace(/\D/g, '');
+}
+function normalizeMsisdn(v){
+  let s = onlyDigits(v);
+  if(!s) return '';
+  if(s.startsWith('00964')) s = s.slice(5);
+  else if(s.startsWith('964')) s = s.slice(3);
+  if(s.length === 10 && s.startsWith('7')) s = '0' + s;
+  return s;
+}
+function normalizeHeader(v){
+  return String(v ?? '')
+    .trim()
+    .replace(/\s+/g,'_')
+    .replace(/[()]/g,'')
+    .replace(/[\/\\\-+]+/g,'_')
+    .toUpperCase();
+}
+function normalizeLooseText(v){
+  return String(v ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g,' ')
+    .replace(/[_\-]+/g,' ')
+    .trim();
+}
+function parseMaybeFloat(v){
+  if(v === null || v === undefined || v === '') return null;
+  const s = String(v).trim().replace(/,/g,'.');
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+function looksLatLon(lat, lon){
+  return lat !== null && lon !== null && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+}
+function googleMapsLink(lat, lon){
+  return `https://www.google.com/maps?q=${lat},${lon}`;
+}
+function extractSiteCode(text){
+  const m = String(text || '').match(/\b([A-Z]{3}\d{3,8})\b/i);
+  return m ? m[1].toUpperCase() : '';
+}
+function extractFirst(regex, text){
+  const m = String(text || '').match(regex);
+  return m ? m[1].trim() : '';
+}
+function addIndex(mapObj, key, item){
+  if(key === null || key === undefined) return;
+  const k = normalizeLooseText(String(key));
+  if(!k) return;
+  if(!mapObj.has(k)) mapObj.set(k, []);
+  mapObj.get(k).push(item);
+}
+function copyText(text){
+  navigator.clipboard.writeText(text).then(()=>{
+    msg('تم نسخ الرابط.', 'success');
+  }).catch(()=>{
+    msg('تعذر النسخ التلقائي. انسخ الرابط يدويًا.', 'warn');
+  });
+}
+function highlightIf(text, query){
+  const raw = String(text || '');
+  const q = String(query || '').trim();
+  if(!q) return escapeHtml(raw);
+  const idx = raw.toLowerCase().indexOf(q.toLowerCase());
+  if(idx === -1) return escapeHtml(raw);
+  return escapeHtml(raw.slice(0, idx)) + '<span class="hl">' + escapeHtml(raw.slice(idx, idx+q.length)) + '</span>' + escapeHtml(raw.slice(idx+q.length));
+}
+
+function updateFilesBox(){
+  const excel = document.getElementById('excelFile').files[0];
+  const zain = [...document.getElementById('zainTowerFiles').files];
+  const asia = [...document.getElementById('asiaTowerFiles').files];
+
+  let html = '';
+  if(excel) html += `<span class="file-chip">Excel: ${escapeHtml(excel.name)}</span>`;
+  zain.forEach(f => html += `<span class="file-chip">أبراج زين: ${escapeHtml(f.name)}</span>`);
+  asia.forEach(f => html += `<span class="file-chip">أبراج آسيا: ${escapeHtml(f.name)}</span>`);
+  document.getElementById('filesBox').innerHTML = html || 'لا توجد ملفات مرفوعة بعد.';
+}
+
+function splitTextIntoRecords(text){
+  const clean = String(text || '').replace(/\r/g,'').trim();
+  if(!clean) return [];
+
+  const positions = [...clean.matchAll(/MSISDN/gi)].map(m => m.index);
+  if(positions.length > 1){
+    const parts = [];
+    for(let i=0;i<positions.length;i++){
+      const start = positions[i];
+      const end = i < positions.length - 1 ? positions[i+1] : clean.length;
+      const chunk = clean.slice(start, end).trim();
+      if(chunk) parts.push(chunk);
+    }
+    return parts;
+  }
+  return [clean];
+}
+
+function readKeyValueLinesSmart(block){
+  const lines = String(block || '').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const out = {};
+
+  for(let i=0;i<lines.length;i++){
+    const line = lines[i];
+
+    if(/^[A-Za-z0-9_+ ]+\s*[:：]\s*/.test(line)){
+      const idx = line.indexOf(':');
+      const key = line.slice(0, idx).trim();
+      const value = line.slice(idx + 1).trim();
+      out[key] = value;
+      continue;
+    }
+
+    if(i < lines.length - 1){
+      const next = lines[i+1];
+      const currentLooksLikeKey =
+        /^[A-Za-z0-9_+ ]+$/.test(line) &&
+        line.length < 60 &&
+        !/^\d+(\.\d+)?$/.test(line);
+
+      if(currentLooksLikeKey && next && !out[line]){
+        out[line] = next;
+        i++;
+      }
+    }
+  }
+  return out;
+}
+
+function guessCompany(rec){
+  const raw = String(rec.rawText || '');
+  if(rec.longitude || rec.latitude || rec.lacCell || rec.cellId || /LAC\+CellID/i.test(raw)) return 'زين';
+  if(rec.siteId || rec.sectorId || /SiteID/i.test(raw) || /SectorID/i.test(raw)) return 'آسيا سيل';
+  return 'زين';
+}
+
+function normalizeRecord(rec){
+  let siteId = rec.siteId || '';
+  let sectorId = rec.sectorId || '';
+  let locationName = rec.locationName || '';
+  if(!siteId) siteId = extractSiteCode(sectorId || locationName || rec.rawText || '');
+
+  if(!locationName && (rec.city || rec.district || rec.subDistrict)){
+    locationName = [rec.city, rec.district, rec.subDistrict].filter(Boolean).join(' - ');
+  }
+
+  return {
+    source: rec.source || 'text',
+    company: rec.company || guessCompany(rec),
+    msisdn: normalizeMsisdn(rec.msisdn || ''),
+    locationName: locationName || '',
+    siteId: siteId || '',
+    sectorId: sectorId || '',
+    lacCell: String(rec.lacCell || '').trim(),
+    cellId: String(rec.cellId || '').trim(),
+    lat: parseMaybeFloat(rec.latitude),
+    lon: parseMaybeFloat(rec.longitude),
+    lastTime: String(rec.lastTime || '').trim(),
+    imsi: String(rec.imsi || '').trim(),
+    status: String(rec.status || '').trim(),
+    rawText: rec.rawText || ''
+  };
+}
+
+function parsePastedText(text){
+  const records = splitTextIntoRecords(text);
+  const out = [];
+
+  records.forEach(block=>{
+    const kv = readKeyValueLinesSmart(block);
+
+    const rec = normalizeRecord({
+      source:'text',
+      rawText:block,
+      msisdn: kv['MSISDN'] || extractFirst(/MSISDN\s*[:：]?\s*([0-9+]+)/i, block),
+      locationName: kv['location'] || kv['Location'] || '',
+      siteId: kv['SiteID'] || kv['SITEID'] || extractFirst(/SiteID\s*[:：]?\s*([A-Z0-9]+)/i, block),
+      sectorId: kv['SectorID'] || extractFirst(/SectorID\s*[:：]?\s*([^\n]+)/i, block),
+      lacCell: kv['LAC+CellID'] || extractFirst(/LAC\+CellID\s*[:：]?\s*([0-9]+)/i, block),
+      cellId: kv['Cell ID'] || kv['CellID'] || extractFirst(/Cell\s*ID\s*[:：]?\s*([0-9]+)/i, block),
+      longitude: kv['Longitude'] || extractFirst(/Longitude\s*[:：]?\s*([0-9.\-]+)/i, block),
+      latitude: kv['Latitude'] || extractFirst(/Latitude\s*[:：]?\s*([0-9.\-]+)/i, block),
+      lastTime: kv['Last action Date'] || kv['Last call time'] || extractFirst(/Last action Date\s*[:：]?\s*([^\n]+)/i, block) || extractFirst(/Last call time\s*[:：]?\s*([^\n]+)/i, block),
+      imsi: kv['IMSI'] || extractFirst(/IMSI\s*[:：]?\s*([0-9]+)/i, block),
+      status: kv['Status'] || kv['Online'] || '',
+      city: kv['City'] || '',
+      district: kv['District'] || '',
+      subDistrict: kv['Sub District'] || ''
+    });
+
+    if(rec.msisdn || rec.siteId || rec.sectorId || looksLatLon(rec.lat, rec.lon)){
+      out.push(rec);
+    }
+  });
+
+  return out;
+}
+
+async function readExcelFile(file){
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, {type:'array'});
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
+
+  return rows.map(r=>{
+    const row = {};
+    Object.keys(r).forEach(k => row[normalizeHeader(k)] = r[k]);
+
+    return normalizeRecord({
+      source:'excel',
+      rawText:'',
+      msisdn: row.MSISDN,
+      locationName: row.LOCATION || row.SITE_NAME || row.SITENAME || row.CELL_NAME || row.CELLNAME || row.FULL_SITE_NAME || row.FULLSITENAME,
+      siteId: row.SITE_ID || row.SITEID || row.SITE_ENBID || row.SITE_CODE,
+      sectorId: row.SECTOR_ID || row.SECTORID || row.CELL_NAME || row.CELLNAME,
+      lacCell: row.LAC_CELLID || row.LAC_CELL_ID || row.LACCELLID || row.LAC_CELL_ID_ECGI,
+      cellId: row.CELL_ID || row.CELLID,
+      longitude: row.LON || row.LONG || row.LONGITUDE || row.RFPLANLONGITUDE,
+      latitude: row.LAT || row.LATITUDE || row.RFPLANLATITUDE,
+      lastTime: row.LAST_ACTION_DATE || row.LAST_CALL_TIME || row.LAST_TIME,
+      imsi: row.IMSI,
+      status: row.STATUS,
+      company: row.COMPANY || ''
+    });
+  });
+}
+
+async function readTowerFiles(files, company){
+  const out = [];
+
+  for(const file of files){
+    try{
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, {type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
+
+      rows.forEach(r=>{
+        const row = {};
+        Object.keys(r).forEach(k => row[normalizeHeader(k)] = r[k]);
+
+        if(company === 'زين'){
+          const rec = {
+            company:'زين',
+            siteId: String(row.SITE_ENBID || row.SITE_CODE || '').trim(),
+            cellId: String(row.CELL_ID || '').trim(),
+            lacCell: String(row.LAC_CELL_ID_ECGI || '').trim(),
+            siteName: String(row.SITE_NAME || row.CELL_NAME || '').trim(),
+            sectorId:'',
+            lat: parseMaybeFloat(row.LAT),
+            lon: parseMaybeFloat(row.LONG)
+          };
+          if(rec.siteId || rec.cellId || rec.lacCell || rec.siteName) out.push(rec);
+        } else {
+          const rec = {
+            company:'آسيا سيل',
+            siteId: String(row.SITEID || '').trim(),
+            cellId: String(row.CELLID || row.CELL_ID || '').trim(),
+            lacCell:'',
+            siteName: String(row.FULL_SITE_NAME || row.FULLSITENAME || row.SITENAME || '').trim(),
+            sectorId: String(row.CELL_NAME || row.CELLNAME || '').trim(),
+            lat: parseMaybeFloat(row.LATITUDE || row.RFPLANLATITUDE),
+            lon: parseMaybeFloat(row.LONGITUDE || row.RFPLANLONGITUDE)
+          };
+          if(rec.siteId || rec.cellId || rec.siteName || rec.sectorId) out.push(rec);
+        }
+      });
+    } catch(err){
+      msg(`فشل قراءة ملف الأبراج: ${escapeHtml(file.name)} — ${escapeHtml(err.message || err)}`, 'error');
+    }
+  }
+
+  return out;
+}
+
+function buildIndexes(){
+  towerCatalog = [...towerCatalog, ...excelCatalog];
+
+  towerIndex = {
+    bySiteId: new Map(),
+    byCellId: new Map(),
+    byLacCell: new Map(),
+    byName: new Map()
+  };
+
+  towerCatalog.forEach(t=>{
+    addIndex(towerIndex.bySiteId, t.siteId, t);
+    addIndex(towerIndex.byCellId, t.cellId, t);
+    addIndex(towerIndex.byLacCell, t.lacCell, t);
+    addIndex(towerIndex.byName, t.siteName, t);
+    addIndex(towerIndex.byName, t.sectorId, t);
+  });
+}
+
+function bestMatch(rec){
+  const siteId = normalizeLooseText(rec.siteId);
+  const cellId = normalizeLooseText(rec.cellId);
+  const lacCell = normalizeLooseText(rec.lacCell);
+  const sectorId = normalizeLooseText(rec.sectorId);
+  const locationName = normalizeLooseText(rec.locationName);
+
+  if(siteId && towerIndex.bySiteId.has(siteId)){
+    const m = towerIndex.bySiteId.get(siteId).filter(x => x.company === rec.company);
+    if(m.length) return m[0];
+  }
+  if(cellId && towerIndex.byCellId.has(cellId)){
+    const m = towerIndex.byCellId.get(cellId).filter(x => x.company === rec.company);
+    if(m.length) return m[0];
+  }
+  if(lacCell && towerIndex.byLacCell.has(lacCell)){
+    const m = towerIndex.byLacCell.get(lacCell).filter(x => x.company === rec.company);
+    if(m.length) return m[0];
+  }
+  if(sectorId && towerIndex.byName.has(sectorId)){
+    const m = towerIndex.byName.get(sectorId).filter(x => x.company === rec.company);
+    if(m.length) return m[0];
+  }
+  if(locationName && towerIndex.byName.has(locationName)){
+    const m = towerIndex.byName.get(locationName).filter(x => x.company === rec.company);
+    if(m.length) return m[0];
+  }
+
+  if(sectorId){
+    const loose = towerCatalog.find(x => x.company === rec.company && normalizeLooseText(x.sectorId || '').includes(sectorId));
+    if(loose) return loose;
+  }
+
+  if(siteId){
+    const loose = towerCatalog.find(x => x.company === rec.company && normalizeLooseText(x.siteId || '').includes(siteId));
+    if(loose) return loose;
+  }
+
+  return null;
+}
+
+function enrichRows(rows){
+  return rows.map(r=>{
+    if(looksLatLon(r.lat, r.lon)) return {...r, resolvedFromTower:false};
+
+    const match = bestMatch(r);
+    if(match && looksLatLon(match.lat, match.lon)){
+      return {
+        ...r,
+        lat: match.lat,
+        lon: match.lon,
+        locationName: r.locationName || match.siteName || '',
+        siteId: r.siteId || match.siteId || '',
+        sectorId: r.sectorId || match.sectorId || '',
+        cellId: r.cellId || match.cellId || '',
+        resolvedFromTower:true
+      };
+    }
+
+    return {...r, resolvedFromTower:false};
+  });
+}
+
+function renderSummary(rows){
+  const total = rows.length;
+  const withCoords = rows.filter(r => looksLatLon(r.lat, r.lon)).length;
+  const zain = rows.filter(r => r.company === 'زين').length;
+  const asia = rows.filter(r => r.company === 'آسيا سيل').length;
+
+  document.getElementById('summaryBox').innerHTML = `
+    <span class="file-chip">عدد السجلات: ${total}</span>
+    <span class="file-chip">بإحداثيات: ${withCoords}</span>
+    <span class="file-chip">زين: ${zain}</span>
+    <span class="file-chip">آسيا سيل: ${asia}</span>
+  `;
+}
+
+function renderMap(rows){
+  markersLayer.clearLayers();
+  const valid = rows.filter(r => looksLatLon(r.lat, r.lon));
+
+  if(!valid.length){
+    msg('لا توجد إحداثيات صالحة للعرض على الخريطة.', 'warn');
+    return;
+  }
+
+  const bounds = [];
+  valid.forEach(r=>{
+    const link = googleMapsLink(r.lat, r.lon);
+    const marker = L.marker([r.lat, r.lon]).bindPopup(`
+      <b>MSISDN:</b> ${escapeHtml(r.msisdn || '-')}<br>
+      <b>الشركة:</b> ${escapeHtml(r.company)}<br>
+      <b>الموقع:</b> ${escapeHtml(r.locationName || '-')}<br>
+      <b>Site ID:</b> ${escapeHtml(r.siteId || '-')}<br>
+      <b>Sector ID:</b> ${escapeHtml(r.sectorId || '-')}<br>
+      <b>Cell ID:</b> ${escapeHtml(r.cellId || '-')}<br>
+      <a href="${link}" target="_blank">فتح في Google Maps</a>
+    `);
+    markersLayer.addLayer(marker);
+    bounds.push([r.lat, r.lon]);
+  });
+
+  if(bounds.length === 1) map.setView(bounds[0], 15);
+  else map.fitBounds(bounds, {padding:[20,20]});
+}
+
+function renderCards(rows){
+  const box = document.getElementById('resultsCards');
+  if(!rows.length){
+    box.innerHTML = '<div class="small">لا توجد نتائج.</div>';
+    return;
+  }
+
+  box.innerHTML = rows.map((r, i)=>{
+    const link = looksLatLon(r.lat, r.lon) ? googleMapsLink(r.lat, r.lon) : '';
+    return `
+      <div class="loc-card">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <b>${escapeHtml(r.msisdn || '-')}</b>
+            ${r.company === 'زين' ? '<span class="pill zain">زين</span>' : '<span class="pill asia">آسيا سيل</span>'}
+            ${r.source === 'excel' ? '<span class="pill excel">Excel</span>' : '<span class="pill">Text</span>'}
+            ${r.resolvedFromTower ? '<span class="pill tower">من برج/Excel</span>' : ''}
+          </div>
+          <div>
+            ${looksLatLon(r.lat, r.lon) ? `<button class="secondary" onclick="focusRow(${i})">عرض على الخريطة</button>` : ''}
+          </div>
+        </div>
+
+        <div class="small" style="margin-top:8px">
+          <b>الموقع:</b> ${escapeHtml(r.locationName || '-')}<br>
+          <b>Site ID:</b> ${escapeHtml(r.siteId || '-')}<br>
+          <b>Sector ID:</b> ${escapeHtml(r.sectorId || '-')}<br>
+          <b>Cell ID:</b> ${escapeHtml(r.cellId || '-')}<br>
+          <b>آخر وقت:</b> ${escapeHtml(r.lastTime || '-')}
+        </div>
+
+        ${
+          looksLatLon(r.lat, r.lon)
+          ? `
+            <div style="margin-top:8px">
+              <div class="link-box">${escapeHtml(link)}</div>
+              <div class="row" style="margin-top:8px">
+                <button onclick="copyText('${link.replace(/'/g,"\\'")}')">نسخ الرابط</button>
+                <a href="${link}" target="_blank"><button class="green" type="button">فتح الرابط</button></a>
+              </div>
+            </div>
+          `
+          : `
+            <div class="warn" style="margin-top:8px">
+              لا توجد إحداثيات لهذا السجل ولم يتم العثور عليها في الأبراج أو ملف Excel الموقع.
+            </div>
+          `
+        }
+      </div>
+    `;
+  }).join('');
+}
+
+function renderTable(rows){
+  const q = document.getElementById('searchMsisdn').value.trim();
+  document.getElementById('resultsTbody').innerHTML = rows.map((r, idx)=>{
+    const link = looksLatLon(r.lat, r.lon) ? googleMapsLink(r.lat, r.lon) : '';
+    return `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${highlightIf(r.msisdn || '-', q)}</td>
+        <td>${escapeHtml(r.company)}</td>
+        <td>${escapeHtml(r.locationName || '-')}</td>
+        <td>${escapeHtml(r.siteId || '-')}</td>
+        <td>${escapeHtml(r.sectorId || '-')}</td>
+        <td>${escapeHtml(r.cellId || '-')}</td>
+        <td>${r.lat ?? '-'}</td>
+        <td>${r.lon ?? '-'}</td>
+        <td>${escapeHtml(r.lastTime || '-')}</td>
+        <td>${link ? `<a href="${link}" target="_blank">Google Maps</a>` : '-'}</td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="11">لا توجد نتائج.</td></tr>';
+}
+
+function applyFilters(){
+  const q = normalizeMsisdn(document.getElementById('searchMsisdn').value);
+  const source = document.getElementById('sourceFilter').value;
+  const company = document.getElementById('companyFilter').value;
+
+  filteredRows = allRows.filter(r=>{
+    if(q && normalizeMsisdn(r.msisdn) !== q) return false;
+    if(source !== 'all' && r.source !== source) return false;
+    if(company !== 'all' && r.company !== company) return false;
+    return true;
+  });
+
+  renderSummary(filteredRows);
+  renderCards(filteredRows);
+  renderTable(filteredRows);
+  renderMap(filteredRows);
+}
+
+function focusRow(index){
+  const row = filteredRows[index];
+  if(!row || !looksLatLon(row.lat, row.lon)) return;
+  map.setView([row.lat, row.lon], 15);
+  markersLayer.eachLayer(layer=>{
+    if(layer.getLatLng){
+      const p = layer.getLatLng();
+      if(Math.abs(p.lat - row.lat) < 0.000001 && Math.abs(p.lng - row.lon) < 0.000001){
+        layer.openPopup();
+      }
+    }
+  });
+}
+
+async function runAll(){
+  clearRuntime();
+  allRows = [];
+  filteredRows = [];
+  towerCatalog = [];
+  excelCatalog = [];
+
+  const pastedText = document.getElementById('pasteBox').value.trim();
+  const excelFile = document.getElementById('excelFile').files[0];
+  const zainFiles = [...document.getElementById('zainTowerFiles').files];
+  const asiaFiles = [...document.getElementById('asiaTowerFiles').files];
+
+  let rows = [];
+
+  if(pastedText){
+    const textRows = parsePastedText(pastedText);
+    rows.push(...textRows);
+    msg(`تمت قراءة ${textRows.length} سجل من النص.`, 'info');
+  }
+
+  if(excelFile){
+    const excelRows = await readExcelFile(excelFile);
+    rows.push(...excelRows);
+    excelCatalog = excelRows.map(r => ({
+      company: r.company,
+      siteId: r.siteId,
+      cellId: r.cellId,
+      lacCell: r.lacCell,
+      siteName: r.locationName,
+      sectorId: r.sectorId,
+      lat: r.lat,
+      lon: r.lon
+    })).filter(r => r.siteId || r.cellId || r.lacCell || r.siteName || looksLatLon(r.lat, r.lon));
+    msg(`تمت قراءة ${excelRows.length} صف من ملف Excel الموقع.`, 'info');
+  }
+
+  if(!rows.length){
+    msg('أدخل نصًا أو ارفع ملف Excel أولًا.', 'error');
+    return;
+  }
+
+  const zainTowers = await readTowerFiles(zainFiles, 'زين');
+  const asiaTowers = await readTowerFiles(asiaFiles, 'آسيا سيل');
+  towerCatalog = [...zainTowers, ...asiaTowers];
+
+  buildIndexes();
+
+  msg(`تمت فهرسة ${towerCatalog.length} سجل من الأبراج وExcel الموقع.`, 'success');
+
+  allRows = enrichRows(rows);
+  filteredRows = allRows.slice();
+
+  renderSummary(filteredRows);
+  renderCards(filteredRows);
+  renderTable(filteredRows);
+  renderMap(filteredRows);
+
+  msg(`تم تجهيز ${allRows.length} سجل بنجاح.`, 'success');
+}
+
+function resetAll(){
+  document.getElementById('pasteBox').value = '';
+  document.getElementById('excelFile').value = '';
+  document.getElementById('zainTowerFiles').value = '';
+  document.getElementById('asiaTowerFiles').value = '';
+  document.getElementById('searchMsisdn').value = '';
+  document.getElementById('sourceFilter').value = 'all';
+  document.getElementById('companyFilter').value = 'all';
+  allRows = [];
+  filteredRows = [];
+  towerCatalog = [];
+  excelCatalog = [];
+  towerIndex = {
+    bySiteId: new Map(),
+    byCellId: new Map(),
+    byLacCell: new Map(),
+    byName: new Map()
+  };
+  clearRuntime();
+  updateFilesBox();
+  document.getElementById('summaryBox').innerHTML = 'لا توجد نتائج بعد.';
+  document.getElementById('resultsCards').innerHTML = '';
+  document.getElementById('resultsTbody').innerHTML = '';
+  markersLayer.clearLayers();
+  map.setView([33.3152, 44.3661], 6);
+}
+
+document.getElementById('runBtn').addEventListener('click', runAll);
+document.getElementById('clearBtn').addEventListener('click', resetAll);
+document.getElementById('applyFilterBtn').addEventListener('click', applyFilters);
+document.getElementById('excelFile').addEventListener('change', updateFilesBox);
+document.getElementById('zainTowerFiles').addEventListener('change', updateFilesBox);
+document.getElementById('asiaTowerFiles').addEventListener('change', updateFilesBox);
+
+initMap();
+updateFilesBox();
+</script>
+
+</body>
+</html>
